@@ -8,12 +8,15 @@ Local game-save discovery for Linux, designed for controllers and Steam Big Pict
 
 ## Descargar e instalar / Download and install
 
-1. Abre [GitHub Releases](https://github.com/pettersdark/SaveOrbit/releases) y descarga `SaveOrbit-v0.1.0-linux-x86_64.tar.gz` cuando la prerelease esté publicada. / Open GitHub Releases and download the Linux x86_64 archive once the preview is published.
-2. Extrae el archivo. En una terminal dentro de la carpeta `SaveOrbit`, ejecuta `./install.sh`. No uses `sudo`. / Extract it, open a terminal in the `SaveOrbit` folder and run `./install.sh`. Do not use `sudo`.
-3. El instalador copia la aplicación al directorio del usuario, crea el acceso y abre SaveOrbit. Incluye Python, Qt, Ludusavi y un catálogo inicial. No necesitas instalar dependencias Python en la consola. / The installer copies the bundled application into your user directory, creates a launcher and starts it. Python, Qt, Ludusavi and an initial catalog are included.
-4. En Steam, añade como juego externo el archivo **`~/.local/share/saveorbit/launch.sh`**. Usa ese acceso estable, no el ejecutable de una carpeta de versión. / In Steam, add **`~/.local/share/saveorbit/launch.sh`** as a non-Steam game. This stable launcher follows updates.
+1. Descarga **`SaveOrbit-Installer-v0.1.1-x86_64.AppImage`** desde [GitHub Releases](https://github.com/pettersdark/SaveOrbit/releases/tag/v0.1.1). / Download the AppImage installer from GitHub Releases.
+2. Si Linux lo solicita, abre **Propiedades → Permisos** y marca **Es ejecutable / Permitir ejecutar como programa**. / If needed, open **Properties → Permissions** and allow executing the file as a program.
+3. Haz doble clic, elige **Español** o **English** y pulsa **Instalar**. Cierra SaveOrbit si ya está abierto. No necesitas terminal, sudo, extracción manual ni conexión para instalar. / Double-click, choose your language and select **Install**. Close an existing SaveOrbit session first. No terminal, sudo, manual extraction or connection is needed for installation.
+4. Al terminar, pulsa **Abrir SaveOrbit**. También tendrás una entrada en el menú de aplicaciones. Puedes eliminar el instalador descargado después. / Select **Open SaveOrbit** when finished; an application-menu entry is also created. The downloaded installer can then be removed.
+5. Para Big Picture, añade a Steam como juego externo **`~/.local/share/saveorbit/launch.sh`**, el acceso estable que muestra el instalador. No fuerces Proton para SaveOrbit, que es una aplicación Linux nativa. / For Big Picture, add the stable launcher to Steam as a non-Steam game; do not force Proton for this native Linux app.
 
-Puedes comprobar el archivo contra `SHA256SUMS` de la misma release con `sha256sum -c SHA256SUMS`. / Verify the archive with the release's `SHA256SUMS` using `sha256sum -c SHA256SUMS`.
+**Si ya tienes 0.1.0 instalada:** puedes pasar a 0.1.1 desde **Actualizaciones**, sin descargar el instalador de nuevo. Se conserva el formato tar.gz que utiliza ese actualizador. / **Already using 0.1.0?** Update inside SaveOrbit; the updater's tar.gz format remains available.
+
+`SHA256SUMS` contiene los checksums de ambos archivos publicados. El paquete incluye Python, Qt, Ludusavi y un catálogo inicial. / `SHA256SUMS` contains both published asset checksums. Python, Qt, Ludusavi and an initial catalog are bundled.
 
 Objetivos: SteamOS y Bazzite en x86_64. La compilación pública se prepara en Ubuntu 22.04 para evitar depender de la glibc más reciente de la máquina de desarrollo. La compatibilidad y los mandos concretos siguen pendientes de pruebas en dispositivos reales. / Targets: SteamOS and Bazzite x86_64. Public builds use Ubuntu 22.04; real-device compatibility and controller models still require validation.
 

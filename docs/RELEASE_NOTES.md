@@ -1,23 +1,23 @@
-SaveOrbit 0.1.0 · Primera prueba / First preview
+SaveOrbit 0.1.1 · Instalador gráfico / Graphical installer
 
 Español:
-- Detección de bibliotecas Steam y accesos externos; búsqueda por nombre y vinculación con Ludusavi, automática si es inequívoca o manual si requiere confirmación.
-- Exploración de partidas en modo preview, contexto Wine/Proton y carpetas manuales.
-- Interfaz grande para mando, teclado integrado, temas claro/oscuro y español/inglés.
-- Instalación por usuario y actualizador integrado con verificación SHA-256, prueba de arranque y recuperación de versión anterior.
-- Incluye Ludusavi 0.31.0 y catálogo inicial. Sin telemetría.
+- Nuevo instalador AppImage con ventana gráfica, español/inglés, progreso y mensajes de error.
+- Descarga, permite ejecutar el archivo si Linux lo pide, haz doble clic y pulsa Instalar. Sin terminal, sudo, extracción manual ni descarga adicional durante la instalación.
+- Crea la entrada del menú y muestra el acceso estable para Steam; permite abrir SaveOrbit al terminar.
+- Conserva ajustes y versión anterior, permite reabrir el instalador y bloquea la instalación si SaveOrbit está abierto. No modifica partidas.
+- Las instalaciones 0.1.0 pueden actualizar desde la propia aplicación; se mantiene su paquete tar.gz compatible.
+- Runtime oficial de AppImage con FUSE integrado, herramientas verificadas por SHA-256 y firma GPG del runtime.
 
-Descarga el archivo Linux x86_64, extráelo y ejecuta `./install.sh` dentro de SaveOrbit. No uses sudo. Añade `~/.local/share/saveorbit/launch.sh` a Steam como juego externo. Las siguientes versiones se pueden instalar desde Actualizaciones. Consulta README para los pasos completos.
-
-Limitaciones: solo detección; no copia, restaura ni sincroniza. La compatibilidad con SteamOS, Bazzite, Gamescope, modelos de mando y variantes de Proton requiere pruebas en equipos reales. Encontrar archivos no demuestra que el juego cargue esas partidas. Cierra los juegos antes de actualizar. La restauración previa al lanzamiento no está implementada.
+Descarga inicial: `SaveOrbit-Installer-v0.1.1-x86_64.AppImage`. Si hace falta, Propiedades → Permisos → Es ejecutable. Añade `~/.local/share/saveorbit/launch.sh` a Steam, sin forzar Proton.
 
 English:
-- Steam libraries and external shortcut discovery; title matching through Ludusavi with unambiguous automatic linking and manual confirmation.
-- Read-only save scanning with Wine/Proton context and manual-folder fallback.
-- Large controller-oriented interface, built-in keyboard, light/dark themes and Spanish/English.
-- Per-user installation and built-in updater with SHA-256 verification, startup check and previous-version recovery.
-- Bundles Ludusavi 0.31.0 and an initial catalog. No telemetry.
+- New graphical AppImage installer with Spanish/English, progress and error messages.
+- Download, allow executing the file if Linux requests it, double-click and select Install. No terminal, sudo, manual extraction or extra installation download.
+- Creates an application-menu entry, shows the stable Steam launcher and can open SaveOrbit after installation.
+- Preserves settings and the previous version, supports reopening the installer, and refuses installation while SaveOrbit is running. Never modifies game saves.
+- Existing 0.1.0 installations can update inside the app; the compatible tar.gz package remains available.
+- Official AppImage runtime bundles FUSE; build tools are SHA-256 verified and the runtime's GPG signature is verified.
 
-Download and extract the Linux x86_64 archive, then run `./install.sh` inside SaveOrbit. Do not use sudo. Add `~/.local/share/saveorbit/launch.sh` to Steam as a non-Steam game. Future versions can be installed from Updates. See README for full instructions.
+Initial download: `SaveOrbit-Installer-v0.1.1-x86_64.AppImage`. If needed: Properties → Permissions → Allow executing. Add `~/.local/share/saveorbit/launch.sh` to Steam without forcing Proton.
 
-Limitations: discovery only; no backup, restore or synchronization. SteamOS, Bazzite, Gamescope, specific controllers and Proton variants need real-device tests. Finding files does not prove in-game recovery. Close games before updating. Pre-launch restoration is not implemented.
+Preview limitations: game-save discovery only. Real SteamOS/Bazzite hardware, controllers and Gamescope still need device testing. AppImage extraction/startup can be tested without FUSE in development; this does not prove the device's mount policy permits direct launch.

@@ -52,3 +52,9 @@ El actualizador consulta únicamente releases del repositorio pettersdark/SaveOr
 La consulta al iniciar está activada. La instalación automática es opcional y viene desactivada. Las tareas de la aplicación se serializan; cierra los juegos antes de actualizar. El motor de sincronización futuro deberá aportar sus bloqueos antes de permitir actualizaciones.
 
 Licencia elegida para el nuevo código: MIT, permisiva y compatible con el objetivo de proyecto abierto. Las dependencias mantienen sus licencias, incluidas las obligaciones de Qt/SDL; ver THIRD_PARTY_NOTICES.md.
+
+## Instalador 0.1.1
+
+AppImage de instalación con el payload completo de la aplicación y ventana Qt Widgets bilingüe. Copia/validación en un hilo de trabajo; no permite cerrar por Escape durante la operación. Reutiliza instalación versionada y prueba de arranque aislada del actualizador. Comprueba accesos preexistentes, espacio libre, versión y bloqueo de aplicación abierta. Los procesos lanzados después de instalar no heredan las bibliotecas temporales del AppImage.
+
+Se conserva el tar.gz para que el actualizador de 0.1.0 pueda instalar esta versión. El AppImage es para la instalación inicial, no el acceso que se añade a Steam. El runtime oficial incluye FUSE estático; el sistema sigue necesitando permitir montajes FUSE para ejecución directa. Las pruebas en nube usan también el modo oficial de extracción y ejecución.

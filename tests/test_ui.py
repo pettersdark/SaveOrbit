@@ -4,7 +4,7 @@ os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
 
 from pathlib import Path
 from PySide6.QtCore import QObject, QUrl, Qt, QMetaObject
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QApplication
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtTest import QTest
@@ -18,7 +18,7 @@ from saveorbit.state import Store
 @pytest.fixture(scope='session')
 def app():
     QQuickStyle.setStyle('Basic')
-    application = QGuiApplication.instance() or QGuiApplication([])
+    application = QApplication.instance() or QApplication([])
     yield application
 
 

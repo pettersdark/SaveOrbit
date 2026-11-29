@@ -9,7 +9,7 @@ import sys
 import tarfile
 
 from saveorbit import __version__
-from saveorbit.updates import REPOSITORY, ASSET
+from saveorbit.updates import REPOSITORY, ASSET, health_check
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -49,15 +49,19 @@ def main():
                 source = Path(distribution.locate_file(file))
                 if source.is_file():
                     shutil.copyfile(source, destination / (str(file).replace('/', '_')))
-    env = dict(os.environ, QT_QPA_PLATFORM='offscreen', SDL_VIDEODRIVER='dummy')
-    subprocess.run([str(package / 'SaveOrbit'), '--health-check'], env=env, check=True, timeout=60)
+    health_check(package)
     archive_path = ROOT / 'dist' / ASSET.format(version=__version__)
     # Dereference PyInstaller's internal links; updater intentionally rejects archive links.
     with tarfile.open(archive_path, 'w:gz', dereference=True) as archive:
         archive.add(package, arcname='SaveOrbit')
-    with archive_path.open('rb') as stream:
-        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-    (ROOT / 'dist/SHA256SUMS').write_text(f'{digest}  {archive_path.name}\n')
+    from tools.build_appimage import build_appimage
+    installer = build_appimage(package)
+    lines = []
+    for artifact in (archive_path, installer):
+        with artifact.open('rb') as stream:
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        lines.append(f'{digest}  {artifact.name}\n')
+    (ROOT / 'dist/SHA256SUMS').write_text(''.join(lines))
     print(archive_path)
 
 

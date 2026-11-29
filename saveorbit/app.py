@@ -18,22 +18,21 @@ def main():
     parser.add_argument("--no-network", action="store_true", help="Disable startup update requests")
     parser.add_argument("--health-check", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--screenshot", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--installer", action="store_true", help="Open the graphical installer / Abrir el instalador gráfico")
     parser.add_argument("--install", action="store_true", help="Install for the current user / Instalar para el usuario actual")
     parser.add_argument("--no-launch", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.install:
-        from .state import data_dir
-        from .updates import install_package, create_launchers
+    if args.installer or args.install:
         if not getattr(sys, "frozen", False):
             parser.error("Use the GitHub release package / Usa el paquete de GitHub")
+        from .installer import install_for_user, launch_installed, run_installer
         source = Path(sys.executable).parent
-        base = data_dir()
-        install_package(source, base)
-        shutil.copyfile(Path(__file__).parent / "logo.svg", base / "icon.svg")
-        launcher = create_launchers(base)
+        if args.installer:
+            return run_installer(source, args.screenshot)
+        launcher = install_for_user(source)
         print(f"Installed / Instalado: {launcher}")
         if not args.no_launch:
-            subprocess.Popen([str(launcher)], start_new_session=True)
+            launch_installed(launcher)
         return 0
 
     from PySide6.QtCore import QTimer, QUrl

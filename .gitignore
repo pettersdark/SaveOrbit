@@ -16,3 +16,5 @@ vendor/manifest.yaml
 vendor/catalog-cache/
 
 vendor/manifest-LICENSE.txt
+
+vendor/appimage/

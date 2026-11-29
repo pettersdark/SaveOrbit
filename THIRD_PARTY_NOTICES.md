@@ -23,3 +23,9 @@ Qt libraries in _internal/. Users may replace compatible LGPL libraries and
 modify/rebuild SaveOrbit, including for debugging such changes. No restriction
 on reverse engineering for those purposes is imposed. Build instructions and
 dependency pins are in the repository. No proprietary game artwork is included.
+
+The graphical installer uses the official AppImage type-2 runtime (MIT notice
+in APPIMAGE-RUNTIME-LICENSE.txt). Runtime source and build instructions:
+https://github.com/AppImage/type2-runtime/tree/fedfad51acc2860b2916a1eef32ba4a500ff31ef
+The build verifies pinned SHA-256 digests and the runtime's upstream GPG signature.
+The AppImage runtime bundles FUSE; it does not require a separate libfuse2 package.

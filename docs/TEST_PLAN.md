@@ -46,3 +46,7 @@ Resultados de pruebas automatizadas e integración revisados, paquete reproducib
 - Catálogo oficial descargado por HTTPS y validado; consulta de ejemplo Baldurs Gate 3 se verifica por separado de la existencia de partidas. No hay juegos reales instalados en esta máquina.
 - Arranque QML fuera de pantalla, capturas de interfaz en ambos idiomas/temas y compilación de desarrollo PyInstaller; instalación de usuario y arranque del binario congelado verificados en directorios aislados; las pruebas de dispositivo, mando físico, Gamescope, prefijos reales y microSD siguen pendientes.
 - La actualización remota real entre dos releases publicadas requiere evidencia adicional; los flujos de verificación/instalación se prueban con paquetes aislados. No se ha probado todavía una actualización en SteamOS/Bazzite.
+
+## 0.1.1: instalador gráfico
+
+29 pruebas automatizadas en desarrollo: se añaden actualización desde 0.1.0, conservación de ajustes y versión anterior, reinstalación de accesos, rechazo de accesos ajenos y versiones inferiores, limpieza del entorno al abrir el proceso instalado, idiomas/progreso de la ventana, bloqueo de aplicación abierta y protección ante Escape durante la instalación. Publicación y prueba del AppImage distribuido se verifican aparte. La compatibilidad física de SteamOS/Bazzite sigue pendiente.
