@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/branding/logo-reference.svg" width="112" height="112" alt="SaveOrbit logo"></p>
+
 # SaveOrbit
 
 **Play anywhere. Continue everywhere.**
