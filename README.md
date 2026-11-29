@@ -17,6 +17,8 @@ Puedes comprobar el archivo contra `SHA256SUMS` de la misma release con `sha256s
 
 Objetivos: SteamOS y Bazzite en x86_64. La compilación pública se prepara en Ubuntu 22.04 para evitar depender de la glibc más reciente de la máquina de desarrollo. La compatibilidad y los mandos concretos siguen pendientes de pruebas en dispositivos reales. / Targets: SteamOS and Bazzite x86_64. Public builds use Ubuntu 22.04; real-device compatibility and controller models still require validation.
 
+[Interfaz real en español, tema oscuro](assets/screenshots/phase1-es-dark.png) · [English interface, light theme](assets/screenshots/phase1-en-light.png). Las capturas muestran una consulta real al catálogo y ausencia de partidas en la máquina de desarrollo. / Screenshots show a real catalog lookup with no local saves on the development machine.
+
 ## Primera búsqueda / First search
 
 - Pulsa **Detectar juegos** para leer bibliotecas Steam y accesos externos. Se intenta vincular automáticamente con Ludusavi si el catálogo da una coincidencia clara. / Choose **Discover games** to read Steam libraries and external shortcuts, then attempt unambiguous Ludusavi linking.
