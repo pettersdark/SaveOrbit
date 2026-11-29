@@ -58,3 +58,9 @@ Licencia elegida para el nuevo código: MIT, permisiva y compatible con el objet
 AppImage de instalación con el payload completo de la aplicación y ventana Qt Widgets bilingüe. Copia/validación en un hilo de trabajo; no permite cerrar por Escape durante la operación. Reutiliza instalación versionada y prueba de arranque aislada del actualizador. Comprueba accesos preexistentes, espacio libre, versión y bloqueo de aplicación abierta. Los procesos lanzados después de instalar no heredan las bibliotecas temporales del AppImage.
 
 Se conserva el tar.gz para que el actualizador de 0.1.0 pueda instalar esta versión. El AppImage es para la instalación inicial, no el acceso que se añade a Steam. El runtime oficial incluye FUSE estático; el sistema sigue necesitando permitir montajes FUSE para ejecución directa. Las pruebas en nube usan también el modo oficial de extracción y ejecución.
+
+## Instalación configurable (0.1.2)
+
+`installation_dir` se resuelve desde el ejecutable instalado bajo releases/version, o desde un acceso de SaveOrbit validado. Es independiente de `data_dir` y `config_dir`; no cambiar rutas XDG para mover binarios. Actualizador, rollback y bloqueo usan esa instalación. El selector exige un destino vacío o gestionado por SaveOrbit, fuera del payload, que permita escribir, ejecutar y crear enlaces. Al cambiar de raíz se conservan los archivos anteriores y se retargetean solo accesos reconocidos como propios. Steam debe apuntar al nuevo launch.sh.
+
+El instalador abre un proceso independiente desde una carpeta permanente, limpia las rutas Qt temporales del AppImage y espera una confirmación privada emitida tras el primer fotograma. Los fallos incluyen stderr en detalles visibles. Qt Quick utiliza software para esta interfaz 2D por defecto; los valores de backend definidos por el usuario se respetan.

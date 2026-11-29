@@ -108,3 +108,25 @@ def test_stable_launcher_recovers_previous_after_startup_failure(tmp_path, monke
     import subprocess
     assert subprocess.run([str(launcher)], timeout=5).returncode == 0
     assert (base / 'current').resolve().name == '0.1.0'
+
+
+def test_updates_and_rollback_follow_custom_running_installation(tmp_path, monkeypatch):
+    import sys
+    base, other_data = tmp_path / 'Custom games/SaveOrbit', tmp_path / 'xdg'
+    monkeypatch.setenv('XDG_DATA_HOME', str(other_data))
+    updates.install_package(package(tmp_path / 'first', '0.1.2'), base)
+    monkeypatch.setattr(sys, 'frozen', True, raising=False)
+    monkeypatch.setattr(sys, 'executable', str(base / 'releases/0.1.2/SaveOrbit'))
+    source = package(tmp_path / 'new', '0.1.3')
+    archive = tmp_path / 'update.tar.gz'
+    with tarfile.open(archive, 'w:gz') as stream: stream.add(source, arcname='SaveOrbit')
+    def download(url, target, limit, cancel=None):
+        shutil.copyfile(archive, target)
+        return archive.stat().st_size
+    monkeypatch.setattr(updates, 'download', download)
+    updates.install_update({'version': '0.1.3', 'url': 'https://github.com/example', 'size': archive.stat().st_size,
+                            'sha256': hashlib.sha256(archive.read_bytes()).hexdigest()})
+    assert (base / 'current').resolve().name == '0.1.3'
+    assert not (other_data / 'saveorbit').exists()
+    updates.rollback()
+    assert (base / 'current').resolve().name == '0.1.2'

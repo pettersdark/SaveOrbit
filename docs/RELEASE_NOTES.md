@@ -1,23 +1,17 @@
-SaveOrbit 0.1.1 · Instalador gráfico / Graphical installer
+SaveOrbit 0.1.2 · Destino seleccionable y arranque verificado / Folder selection and verified startup
 
 Español:
-- Nuevo instalador AppImage con ventana gráfica, español/inglés, progreso y mensajes de error.
-- Descarga, permite ejecutar el archivo si Linux lo pide, haz doble clic y pulsa Instalar. Sin terminal, sudo, extracción manual ni descarga adicional durante la instalación.
-- Crea la entrada del menú y muestra el acceso estable para Steam; permite abrir SaveOrbit al terminar.
-- Conserva ajustes y versión anterior, permite reabrir el instalador y bloquea la instalación si SaveOrbit está abierto. No modifica partidas.
-- Las instalaciones 0.1.0 pueden actualizar desde la propia aplicación; se mantiene su paquete tar.gz compatible.
-- Runtime oficial de AppImage con FUSE integrado, herramientas verificadas por SHA-256 y firma GPG del runtime.
-
-Descarga inicial: `SaveOrbit-Installer-v0.1.1-x86_64.AppImage`. Si hace falta, Propiedades → Permisos → Es ejecutable. Añade `~/.local/share/saveorbit/launch.sh` a Steam, sin forzar Proton.
+- Carpeta de instalación editable y selector gráfico; comprueba permisos, ejecución y enlaces antes de copiar.
+- Actualizaciones, bloqueo de instancia y recuperación siguen la carpeta elegida. Los ajustes mantienen su ubicación y las instalaciones anteriores se conservan.
+- Al cambiar de ubicación, se actualizan los accesos del usuario; vuelve a añadir a Steam el launch.sh mostrado por el instalador.
+- Abrir SaveOrbit espera a que aparezca la primera ventana. Si falla, el instalador sigue abierto con detalles copiables del error.
+- El proceso usa una carpeta de trabajo permanente y elimina rutas temporales del AppImage al arrancar; interfaz Qt Quick 2D por software por defecto, respetando la selección explícita de backend del usuario.
 
 English:
-- New graphical AppImage installer with Spanish/English, progress and error messages.
-- Download, allow executing the file if Linux requests it, double-click and select Install. No terminal, sudo, manual extraction or extra installation download.
-- Creates an application-menu entry, shows the stable Steam launcher and can open SaveOrbit after installation.
-- Preserves settings and the previous version, supports reopening the installer, and refuses installation while SaveOrbit is running. Never modifies game saves.
-- Existing 0.1.0 installations can update inside the app; the compatible tar.gz package remains available.
-- Official AppImage runtime bundles FUSE; build tools are SHA-256 verified and the runtime's GPG signature is verified.
+- Editable installation folder with a graphical chooser; verifies write, execute and symlink support before copying.
+- Updates, instance locking and rollback follow the chosen installation. Settings stay in their user directory; previous installations are preserved.
+- User launchers are updated when changing folders; re-add the shown launch.sh to Steam.
+- Opening SaveOrbit waits for its first rendered frame; startup failures leave the installer open with copyable error details.
+- Uses a permanent working directory and removes temporary AppImage paths on launch; defaults to Qt Quick's software 2D renderer unless the user explicitly selects a backend.
 
-Initial download: `SaveOrbit-Installer-v0.1.1-x86_64.AppImage`. If needed: Properties → Permissions → Allow executing. Add `~/.local/share/saveorbit/launch.sh` to Steam without forcing Proton.
-
-Preview limitations: game-save discovery only. Real SteamOS/Bazzite hardware, controllers and Gamescope still need device testing. AppImage extraction/startup can be tested without FUSE in development; this does not prove the device's mount policy permits direct launch.
+Initial download: SaveOrbit-Installer-v0.1.2-x86_64.AppImage. Allow execution in file Properties if requested, double-click, choose the installation folder and install. No sudo. Discovery-only preview. Real-device validation remains necessary; the user's original startup failure is not independently reproduced without its error details.

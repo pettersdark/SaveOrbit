@@ -50,3 +50,7 @@ Resultados de pruebas automatizadas e integración revisados, paquete reproducib
 ## 0.1.1: instalador gráfico
 
 29 pruebas automatizadas en desarrollo: se añaden actualización desde 0.1.0, conservación de ajustes y versión anterior, reinstalación de accesos, rechazo de accesos ajenos y versiones inferiores, limpieza del entorno al abrir el proceso instalado, idiomas/progreso de la ventana, bloqueo de aplicación abierta y protección ante Escape durante la instalación. Publicación y prueba del AppImage distribuido se verifican aparte. La compatibilidad física de SteamOS/Bazzite sigue pendiente.
+
+## 0.1.2
+
+39 pruebas automatizadas en desarrollo. Se añaden selección real del destino de la ventana, rutas con espacios/caracteres especiales, cambio de carpeta sin borrar la anterior, actualización y rollback sin destino explícito desde un binario ubicado fuera de XDG, rechazo de destinos no vacíos/solapados, permisos y noexec, detalles del fallo de arranque, conservación de la ventana ante error y primer fotograma de una aplicación real en proceso separado. Las pruebas simuladas de permisos no acreditan el estado del equipo del usuario. El fallo original tras instalar no se ha reproducido en su sistema; la nueva versión aporta diagnóstico visible.

@@ -10,13 +10,13 @@ Local game-save discovery for Linux, designed for controllers and Steam Big Pict
 
 ## Descargar e instalar / Download and install
 
-1. Descarga **`SaveOrbit-Installer-v0.1.1-x86_64.AppImage`** desde [GitHub Releases](https://github.com/pettersdark/SaveOrbit/releases/tag/v0.1.1). / Download the AppImage installer from GitHub Releases.
+1. Descarga **`SaveOrbit-Installer-v0.1.2-x86_64.AppImage`** desde [GitHub Releases](https://github.com/pettersdark/SaveOrbit/releases/tag/v0.1.2). / Download the AppImage installer from GitHub Releases.
 2. Si Linux lo solicita, abre **Propiedades → Permisos** y marca **Es ejecutable / Permitir ejecutar como programa**. / If needed, open **Properties → Permissions** and allow executing the file as a program.
-3. Haz doble clic, elige **Español** o **English** y pulsa **Instalar**. Cierra SaveOrbit si ya está abierto. No necesitas terminal, sudo, extracción manual ni conexión para instalar. / Double-click, choose your language and select **Install**. Close an existing SaveOrbit session first. No terminal, sudo, manual extraction or connection is needed for installation.
+3. Haz doble clic, elige **Español** o **English** y pulsa **Elegir carpeta…** si quieres cambiar el destino y después **Instalar**. Cierra SaveOrbit si ya está abierto. No necesitas terminal, sudo, extracción manual ni conexión para instalar. / Double-click, choose your language, select **Choose folder…** if needed, then **Install**. Close an existing SaveOrbit session first. No terminal, sudo, manual extraction or connection is needed for installation.
 4. Al terminar, pulsa **Abrir SaveOrbit**. También tendrás una entrada en el menú de aplicaciones. Puedes eliminar el instalador descargado después. / Select **Open SaveOrbit** when finished; an application-menu entry is also created. The downloaded installer can then be removed.
-5. Para Big Picture, añade a Steam como juego externo **`~/.local/share/saveorbit/launch.sh`**, el acceso estable que muestra el instalador. No fuerces Proton para SaveOrbit, que es una aplicación Linux nativa. / For Big Picture, add the stable launcher to Steam as a non-Steam game; do not force Proton for this native Linux app.
+5. Para Big Picture, añade a Steam como juego externo el archivo **`launch.sh` de la carpeta elegida**, cuya ruta completa muestra el instalador (por defecto `~/.local/share/saveorbit/launch.sh`). Si cambias de ubicación, actualiza el acceso de Steam; la instalación anterior se conserva. No fuerces Proton para SaveOrbit, que es una aplicación Linux nativa. / For Big Picture, add the `launch.sh` shown by the installer to Steam as a non-Steam game; update its path if you change folders; do not force Proton for this native Linux app.
 
-**Si ya tienes 0.1.0 instalada:** puedes pasar a 0.1.1 desde **Actualizaciones**, sin descargar el instalador de nuevo. Se conserva el formato tar.gz que utiliza ese actualizador. / **Already using 0.1.0?** Update inside SaveOrbit; the updater's tar.gz format remains available.
+**Si ya tienes una versión anterior instalada:** puedes pasar a 0.1.2 desde **Actualizaciones**, sin descargar el instalador de nuevo. Se conserva el formato tar.gz que utiliza ese actualizador. / **Already using an earlier version?** Update inside SaveOrbit; the updater's tar.gz format remains available.
 
 `SHA256SUMS` contiene los checksums de ambos archivos publicados. El paquete incluye Python, Qt, Ludusavi y un catálogo inicial. / `SHA256SUMS` contains both published asset checksums. Python, Qt, Ludusavi and an initial catalog are bundled.
 
@@ -50,7 +50,7 @@ Cierra tus juegos antes de instalar o recuperar versiones. Las tareas de búsque
 
 ## Datos y desinstalación / Data and removal
 
-Configuración: `~/.config/saveorbit`; aplicación y versiones: `~/.local/share/saveorbit`; acceso: `~/.local/bin/saveorbit`. Se respetan las variables XDG. Quitar los archivos de la aplicación no exige borrar configuración ni partidas. No hay limpiador automático de copias o datos. / Settings, versioned application files and launcher use user/XDG directories. Removing application files does not require deleting settings or game saves. No automatic user-data cleanup is performed.
+Configuración: `~/.config/saveorbit`; aplicación y versiones: la carpeta elegida (por defecto `~/.local/share/saveorbit`); acceso: `~/.local/bin/saveorbit`. Se respetan las variables XDG. Quitar los archivos de la aplicación no exige borrar configuración ni partidas. No hay limpiador automático de copias o datos. / Settings, versioned application files and launcher use user/XDG directories. Removing application files does not require deleting settings or game saves. No automatic user-data cleanup is performed.
 
 ## Desarrollo / Development
 
@@ -69,3 +69,9 @@ En entornos sin pantalla, usa `QT_QPA_PLATFORM=offscreen` para pruebas y `--heal
 [Requisitos](docs/REQUIREMENTS.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Diseño](docs/DESIGN.md) · [Fases](docs/ROADMAP.md) · [Seguridad](docs/SECURITY.md) · [Validación](docs/TEST_PLAN.md) · [Notas de versión](docs/RELEASE_NOTES.md)
 
 Licencia del proyecto: [MIT](LICENSE). Las dependencias conservan sus propias licencias: [avisos](THIRD_PARTY_NOTICES.md).
+
+## Si no abre después de instalar / If it does not open after installation
+
+El instalador 0.1.2 espera a que SaveOrbit dibuje su primera ventana. Si falla, permanece abierto y permite **Mostrar detalles del error**. Copia ese texto para diagnosticarlo; no asumir que todos los fallos se deben a la carpeta. Se comprueba que el destino permita escritura, ejecución y enlaces antes de copiar. La aplicación usa un renderizador 2D por software salvo configuración explícita del usuario.
+
+The installer waits for SaveOrbit's first rendered frame. On failure it stays open with **Show error details**. Copy those details for diagnosis. The selected location must support writing, execution and symbolic links. Updates and rollback follow the running installation, independently of the settings directory. Existing files are preserved when choosing a new location.

@@ -72,11 +72,12 @@ def test_launched_app_does_not_inherit_temporary_appimage_libraries(monkeypatch)
     assert captured['env']['LD_LIBRARY_PATH'] == '/original/libraries'
     assert captured['env']['PYINSTALLER_RESET_ENVIRONMENT'] == '1'
     assert 'APPDIR' not in captured['env']
+    assert captured['cwd'] == '/user'
 
 
 def test_installer_languages_progress_and_completion(tmp_path):
     app = QApplication.instance() or QApplication([])
-    window = installer.InstallerWindow(tmp_path, install=lambda source: tmp_path / 'launch.sh')
+    window = installer.InstallerWindow(tmp_path, install=lambda source, base: tmp_path / 'launch.sh')
     window.show()
     window.languages.setCurrentIndex(0)
     assert window.action.text() == 'Instalar'
@@ -116,3 +117,135 @@ def test_escape_does_not_interrupt_installation(tmp_path):
     assert window.isVisible()
     window.busy = False
     window.close()
+
+
+def test_change_installation_folder_and_remember_location(tmp_path, monkeypatch):
+    from saveorbit.state import installation_dir
+    home = tmp_path / 'home'
+    monkeypatch.setenv('XDG_DATA_HOME', str(tmp_path / 'xdg'))
+    old, custom = tmp_path / 'old', tmp_path / 'Games $cache and saves'
+    installer.install_for_user(package(tmp_path / 'first', '0.1.1'), old, home)
+    original_files = (old / 'current/SaveOrbit').read_bytes()
+    launcher = installer.install_for_user(package(tmp_path / 'second', '0.1.2'), custom, home)
+    assert launcher == custom / 'launch.sh'
+    assert (home / '.local/bin/saveorbit').resolve() == launcher
+    assert installation_dir(home=home) == custom
+    assert (old / 'current/SaveOrbit').read_bytes() == original_files
+    assert subprocess.run([str(launcher), '--version'], capture_output=True, text=True).stdout.strip() == '0.1.2'
+    # Escaped desktop paths must still be recognized when reopening the installer.
+    assert installer.install_for_user(tmp_path / 'second', custom, home) == launcher
+
+
+def test_folder_chooser_is_used_for_installation(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    captured = {}
+    def install(source, base):
+        captured['base'] = base
+        return base / 'launch.sh'
+    monkeypatch.setattr(installer.QFileDialog, 'getExistingDirectory', lambda *args: str(tmp_path / 'Applications'))
+    window = installer.InstallerWindow(tmp_path / 'payload', install=install)
+    window.show()
+    QTest.mouseClick(window.choose_button, Qt.LeftButton)
+    assert window.destination.text() == str(tmp_path / 'Applications/SaveOrbit')
+    QTest.mouseClick(window.action, Qt.LeftButton)
+    for _ in range(100):
+        app.processEvents()
+        if not window.busy: break
+        QTest.qWait(10)
+    assert captured['base'] == tmp_path / 'Applications/SaveOrbit'
+    assert window.launcher == captured['base'] / 'launch.sh'
+    window.close()
+
+
+def test_destination_rejects_unrelated_files_and_source_overlap(tmp_path):
+    source = package(tmp_path / 'source', '0.1.2')
+    target = tmp_path / 'user-files'
+    target.mkdir()
+    (target / 'keep.txt').write_text('preserve')
+    with pytest.raises(ValueError, match='destination_not_empty'):
+        installer.validate_destination(source, target)
+    assert (target / 'keep.txt').read_text() == 'preserve'
+    with pytest.raises(ValueError, match='invalid_destination'):
+        installer.validate_destination(source, source / 'nested')
+
+
+def test_destination_permission_error_is_actionable(tmp_path):
+    import errno
+    from unittest.mock import patch
+    with patch.object(installer.tempfile, 'TemporaryDirectory', side_effect=PermissionError(errno.EROFS, 'Read-only filesystem')):
+        with pytest.raises(RuntimeError, match='destination_not_writable'):
+            installer.validate_destination(tmp_path / 'source', tmp_path / 'target')
+
+
+def test_noexec_destination_fails_before_copying(tmp_path, monkeypatch):
+    import errno
+    def denied(*args, **kwargs): raise PermissionError(errno.EACCES, 'Execution denied')
+    monkeypatch.setattr(installer.subprocess, 'run', denied)
+    with pytest.raises(RuntimeError, match='destination_not_executable'):
+        installer.validate_destination(tmp_path / 'source', tmp_path / 'target')
+    assert not (tmp_path / 'target/releases').exists()
+
+
+def test_installer_exposes_startup_error_details(tmp_path):
+    app = QApplication.instance() or QApplication([])
+    def fail(source, base): raise updates.PackageHealthError('libExample.so: cannot open shared object file')
+    window = installer.InstallerWindow(tmp_path, install=fail)
+    window.show()
+    QTest.mouseClick(window.action, Qt.LeftButton)
+    for _ in range(100):
+        app.processEvents()
+        if not window.busy: break
+        QTest.qWait(10)
+    assert window.error_code == 'package_health_failed'
+    assert window.error_button.isVisible()
+    QTest.mouseClick(window.error_button, Qt.LeftButton)
+    assert 'libExample.so' in window.error_view.toPlainText()
+    window.close()
+
+
+def test_open_failure_keeps_installer_visible_with_diagnostics(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    def fail(*args, **kwargs): raise installer.LaunchError('Graphics startup failed: test diagnostic')
+    monkeypatch.setattr(installer, 'launch_installed', fail)
+    window = installer.InstallerWindow(tmp_path)
+    window.launcher = tmp_path / 'launch.sh'
+    window.refresh()
+    window.show()
+    QTest.mouseClick(window.action, Qt.LeftButton)
+    for _ in range(100):
+        app.processEvents()
+        if not window.busy: break
+        QTest.qWait(10)
+    assert window.isVisible()
+    assert window.error_code == 'launch_error'
+    assert 'Graphics startup failed' in window.error_view.toPlainText()
+    window.close()
+
+
+def test_real_application_reports_its_first_frame(tmp_path):
+    import sys,time
+    ready = tmp_path / 'ready'
+    log = tmp_path / 'app.log'
+    environment = dict(os.environ, QT_QPA_PLATFORM='offscreen', XDG_CONFIG_HOME=str(tmp_path / 'config'),
+                       XDG_DATA_HOME=str(tmp_path / 'data'), XDG_CACHE_HOME=str(tmp_path / 'cache'))
+    with log.open('w') as output:
+        process = subprocess.Popen([sys.executable, '-m', 'saveorbit', '--windowed', '--no-network', '--ready-file', str(ready)],
+                                   env=environment, stdout=output, stderr=output)
+        try:
+            deadline = time.monotonic() + 15
+            while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert ready.exists(), log.read_text()
+            assert process.poll() is None
+        finally:
+            process.kill()
+            process.wait(timeout=5)
+
+
+def test_startup_wait_captures_process_errors_and_uses_stable_cwd(tmp_path):
+    launcher = tmp_path / 'launch.sh'
+    launcher.write_text('#!/bin/sh\necho "missing library: startup diagnostic" >&2\nexit 2\n')
+    launcher.chmod(0o755)
+    with pytest.raises(installer.LaunchError) as failed:
+        installer.launch_installed(launcher, wait=True)
+    assert 'missing library: startup diagnostic' in failed.value.details

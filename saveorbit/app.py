@@ -14,6 +14,7 @@ from . import __version__
 def main():
     parser = argparse.ArgumentParser(description="SaveOrbit · Play anywhere. Continue everywhere.")
     parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--ready-file", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--windowed", action="store_true")
     parser.add_argument("--no-network", action="store_true", help="Disable startup update requests")
     parser.add_argument("--health-check", action="store_true", help=argparse.SUPPRESS)
@@ -35,18 +36,19 @@ def main():
             launch_installed(launcher)
         return 0
 
-    from PySide6.QtCore import QTimer, QUrl
+    os.environ.setdefault("QT_QUICK_BACKEND", "software")
+    from PySide6.QtCore import QTimer, QUrl, Qt
     from PySide6.QtGui import QGuiApplication, QIcon
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuickControls2 import QQuickStyle
     from .bridge import Bridge
     from .input import DirectionalFocus, Gamepad
-    from .state import data_dir
+    from .state import installation_dir
 
     # Serialize clients; no hidden daemon and no simultaneous updater/scan instances.
     instance_lock = None
     if not args.health_check and not args.screenshot:
-        base = data_dir()
+        base = installation_dir()
         base.mkdir(parents=True, exist_ok=True)
         instance_lock = (base / ".instance.lock").open("a")
         try:
@@ -70,6 +72,16 @@ def main():
     if not engine.rootObjects():
         return 2
     window = engine.rootObjects()[0]
+    if args.ready_file:
+        acknowledged = [False]
+        def first_frame():
+            if acknowledged[0]: return
+            pending = args.ready_file.with_suffix('.pending')
+            pending.write_text(__version__)
+            pending.replace(args.ready_file)
+            acknowledged[0] = True
+        window.frameSwapped.connect(first_frame, Qt.QueuedConnection)
+        window.update()
     navigation = DirectionalFocus(app)
     window.installEventFilter(navigation)
     gamepad = None

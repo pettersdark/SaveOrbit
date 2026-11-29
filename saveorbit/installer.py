@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import errno
+from contextlib import ExitStack
+import tempfile
 import fcntl
 import locale
 import os
@@ -9,22 +12,33 @@ from pathlib import Path
 import shutil
 import subprocess
 import threading
+import time
+import sys
 
 from PySide6.QtCore import QObject, Signal, Qt, QUrl
 from PySide6.QtGui import QIcon, QDesktopServices
 from PySide6.QtWidgets import (QApplication, QDialog, QLabel, QPushButton, QVBoxLayout,
-                              QHBoxLayout, QComboBox, QProgressBar)
+                              QHBoxLayout, QComboBox, QProgressBar, QLineEdit, QFileDialog, QPlainTextEdit, QScrollArea, QWidget)
 
 from . import __version__
-from .state import data_dir
+from .state import installation_dir, launcher_installation, managed_installation
 from .updates import (REPOSITORY, install_package, health_check, create_launchers,
-                      version_tuple)
+                      version_tuple, desktop_exec_line)
 
 TEXT = {
     'title': ('Instalar SaveOrbit', 'Install SaveOrbit'),
     'intro': ('Encuentra tus partidas desde Steam y Big Picture.', 'Find your game saves from Steam and Big Picture.'),
     'details': ('Se instalará para tu usuario, sin administrador. Tus ajustes y partidas se conservan. Incluye todas las dependencias y funciona sin conexión.', 'Installs for your user, without administrator access. Your settings and saves are preserved. All dependencies are included; installation works offline.'),
+    'destination': ('Carpeta de instalación', 'Installation folder'),
+    'choose_destination': ('Elegir carpeta…', 'Choose folder…'),
+    'destination_not_writable': ('No se puede escribir en esta carpeta. Elige otra ubicación de tu usuario.', 'This folder is not writable. Choose another location owned by your user.'),
+    'destination_not_executable': ('Esta ubicación no permite ejecutar programas o crear enlaces. Elige otra carpeta o unidad compatible con Linux.', 'This location does not allow running programs or creating links. Choose another Linux-compatible folder or drive.'),
+    'destination_not_empty': ('Elige una carpeta vacía o una instalación existente de SaveOrbit.', 'Choose an empty folder or an existing SaveOrbit installation.'),
+    'invalid_destination': ('Introduce una ruta absoluta y fuera del instalador, por ejemplo ~/Aplicaciones/SaveOrbit.', 'Enter an absolute path outside the installer, for example ~/Applications/SaveOrbit.'),
+    'details_button': ('Mostrar detalles del error', 'Show error details'),
+    'steam_changed': ('Si cambiaste de carpeta, actualiza también el acceso de Steam con la ruta que aparece aquí.', 'If you changed folders, update the Steam shortcut using the path shown here.'),
     'install': ('Instalar', 'Install'),
+    'opening': ('Abriendo SaveOrbit…', 'Opening SaveOrbit…'),
     'installing': ('Instalando y comprobando el arranque…', 'Installing and checking startup…'),
     'success': ('SaveOrbit está instalado', 'SaveOrbit is installed'),
     'open': ('Abrir SaveOrbit', 'Open SaveOrbit'),
@@ -42,20 +56,63 @@ TEXT = {
 }
 
 
+def validate_destination(source, base):
+    raw = Path(base).expanduser()
+    if not raw.is_absolute():
+        raise ValueError('invalid_destination')
+    source, base = Path(source).resolve(), raw.resolve()
+    if base == Path('/') or base.is_relative_to(source) or source.is_relative_to(base):
+        raise ValueError('invalid_destination')
+    if base.exists() and not base.is_dir():
+        raise ValueError('invalid_destination')
+    if base.exists() and not managed_installation(base):
+        allowed = {'.instance.lock', '.install.lock', 'releases'}
+        if any(p.name not in allowed for p in base.iterdir()):
+            raise ValueError('destination_not_empty')
+        releases = base / 'releases'
+        if releases.exists() and any(releases.iterdir()):
+            raise ValueError('destination_not_empty')
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='.saveorbit-check-', dir=base) as temporary:
+            folder = Path(temporary)
+            probe = folder / 'execute-check'
+            probe.write_text('#!/bin/sh\nexit 0\n')
+            probe.chmod(0o700)
+            link = folder / 'link-check'
+            try:
+                link.symlink_to(probe)
+                subprocess.run([str(link)], check=True, timeout=5, capture_output=True)
+            except OSError as error:
+                raise RuntimeError('destination_not_executable') from error
+    except OSError as error:
+        if error.errno in (errno.EACCES, errno.EPERM, errno.EROFS):
+            raise RuntimeError('destination_not_writable') from error
+        raise
+    return base
+
+
 def install_for_user(source: Path, base=None, home=None, validate=health_check):
-    base = (base or data_dir()).resolve()
-    base.mkdir(parents=True, exist_ok=True)
-    with (base / '.instance.lock').open('a') as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise RuntimeError('app_running') from error
-        return _install_for_user(source, base, home, validate)
+    base = validate_destination(source, base if base is not None else installation_dir(home=home))
+    previous_base = launcher_installation(home)
+    # A previous installation may still be running in a different location.
+    roots = {base}
+    if previous_base: roots.add(previous_base)
+    with ExitStack() as stack:
+        for root in sorted(roots):
+            path = root / '.instance.lock'
+            mode = 'r' if path.exists() else 'a'
+            lock = stack.enter_context(path.open(mode))
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as error:
+                raise RuntimeError('app_running') from error
+        return _install_for_user(source, base, home, validate, previous_base)
 
 
-def _install_for_user(source: Path, base=None, home=None, validate=health_check):
+def _install_for_user(source: Path, base=None, home=None, validate=health_check, previous_base=None):
     source = source.resolve()
-    base = (base or data_dir()).resolve()
+    base = (base or installation_dir(home=home)).resolve()
     home = home or Path.home()
     metadata = json.loads((source / 'release.json').read_text())
     version_tuple(metadata['version'])
@@ -65,10 +122,12 @@ def _install_for_user(source: Path, base=None, home=None, validate=health_check)
     launcher = base / 'launch.sh'
     shortcut = home / '.local/bin/saveorbit'
     if shortcut.exists() or shortcut.is_symlink():
-        if not shortcut.is_symlink() or shortcut.resolve() != launcher:
+        allowed_launchers = {launcher}
+        if previous_base: allowed_launchers.add(previous_base / 'launch.sh')
+        if not shortcut.is_symlink() or shortcut.resolve() not in allowed_launchers:
             raise RuntimeError('launcher_path_in_use')
     desktop = Path(os.environ.get('XDG_DATA_HOME', home / '.local/share')) / 'applications/SaveOrbit.desktop'
-    if desktop.exists() and str(launcher) not in desktop.read_text():
+    if desktop.exists() and not any(desktop_exec_line(path) in desktop.read_text().splitlines() for path in (launcher, (previous_base or base) / 'launch.sh')):
         raise RuntimeError('launcher_path_in_use')
     current = base / 'current'
     if current.is_symlink() and (current / 'release.json').is_file():
@@ -90,25 +149,64 @@ def _install_for_user(source: Path, base=None, home=None, validate=health_check)
     temp_icon = base / 'icon.pending.svg'
     shutil.copyfile(Path(__file__).parent / 'logo.svg', temp_icon)
     temp_icon.replace(base / 'icon.svg')
-    return create_launchers(base, home)
+    return create_launchers(base, home, previous_base=previous_base)
 
 
-def launch_installed(launcher):
+class LaunchError(RuntimeError):
+    def __init__(self, details):
+        super().__init__('launch_error')
+        self.details = details[-12000:]
+
+
+def launch_installed(launcher, wait=False, timeout=30):
+    launcher = Path(launcher).resolve()
     environment = dict(os.environ)
     environment['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
-    # Do not keep libraries or mount paths from the temporary AppImage process.
     original = environment.pop('LD_LIBRARY_PATH_ORIG', None)
     if original:
         environment['LD_LIBRARY_PATH'] = original
     else:
         environment.pop('LD_LIBRARY_PATH', None)
+    temporary_roots = [environment.get('APPDIR'), getattr(sys, '_MEIPASS', None)]
+    for name in ('QT_PLUGIN_PATH', 'QT_QPA_PLATFORM_PLUGIN_PATH', 'QML2_IMPORT_PATH', 'QML_IMPORT_PATH'):
+        entries = environment.get(name, '').split(os.pathsep)
+        kept = [entry for entry in entries if entry and not any(root and (entry == str(root) or entry.startswith(str(root) + '/')) for root in temporary_roots)]
+        if kept: environment[name] = os.pathsep.join(kept)
+        else: environment.pop(name, None)
     for name in ('APPIMAGE', 'APPDIR'):
         environment.pop(name, None)
-    return subprocess.Popen([str(launcher)], env=environment, start_new_session=True)
+    # An AppImage may unmount its working directory when the installer exits.
+    options = dict(env=environment, cwd=str(launcher.parent), start_new_session=True)
+    if not wait:
+        return subprocess.Popen([str(launcher)], **options)
+    with tempfile.TemporaryDirectory(prefix='saveorbit-launch-') as temporary:
+        folder = Path(temporary)
+        ready = folder / 'ready'
+        with (folder / 'startup.log').open('w+b') as log:
+            process = subprocess.Popen([str(launcher), '--ready-file', str(ready)], stdout=log, stderr=log, **options)
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                if ready.exists() and process.poll() is None:
+                    return process
+                if process.poll() is not None:
+                    break
+                time.sleep(0.05)
+            if process.poll() is None:
+                process.terminate()
+                try: process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+            log.seek(0, os.SEEK_END)
+            size = log.tell()
+            log.seek(max(0, size - 12000))
+            details = log.read().decode('utf-8', errors='replace')
+            raise LaunchError(details or 'SaveOrbit did not display its first frame before the startup timeout.')
 
 
 class InstallSignals(QObject):
     finished = Signal(object, object)
+    launched = Signal(object)
 
 
 class InstallerWindow(QDialog):
@@ -117,21 +215,31 @@ class InstallerWindow(QDialog):
         self.source, self.install = Path(source), install
         self.language = 'es' if (locale.getlocale()[0] or '').startswith('es') else 'en'
         self.busy = False
+        self.opening = False
         self.launcher = None
         self.error_code = ''
+        self.error_details = ''
         self.setMinimumSize(700, 610)
         self.resize(820, 700)
         self.setWindowIcon(QIcon(str(Path(__file__).parent / 'logo.svg')))
-        self.setStyleSheet('''QDialog {background:#0B1020;color:#F4F7FF;} QLabel {color:#F4F7FF;font-size:21px;}
-            QPushButton,QComboBox {font-size:21px;min-height:54px;padding:0 18px;border:1px solid #34435E;border-radius:10px;background:#151E32;color:#F4F7FF;}
+        self.setStyleSheet('''QDialog,QWidget#installerContent {background:#0B1020;color:#F4F7FF;} QScrollArea {border:none;background:#0B1020;} QLabel {color:#F4F7FF;font-size:21px;}
+            QPushButton,QComboBox,QLineEdit {font-size:21px;min-height:54px;padding:0 18px;border:1px solid #34435E;border-radius:10px;background:#151E32;color:#F4F7FF;}
             QPushButton:focus,QComboBox:focus {border:3px solid #00CDEB;}
             QPushButton:disabled {color:#B8C4D9;}
             QPushButton#installButton {background:#00CDEB;color:#071421;font-weight:bold;}
             QPushButton#installButton:focus {border:3px solid white;}
             QProgressBar {border:1px solid #34435E;border-radius:6px;background:#151E32;min-height:16px;}
             QProgressBar::chunk {background:#00CDEB;}''')
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(32, 28, 32, 28)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(16, 16, 16, 16)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        container = QWidget()
+        container.setObjectName('installerContent')
+        layout = QVBoxLayout(container)
+        scroll.setWidget(container)
+        outer.addWidget(scroll, 1)
+        layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(16)
         header = QHBoxLayout()
         logo = QLabel()
@@ -151,13 +259,24 @@ class InstallerWindow(QDialog):
             item.setWordWrap(True)
         layout.addWidget(self.intro)
         layout.addWidget(self.details)
-        self.destination = QLabel(str(data_dir()))
-        self.destination.setTextFormat(Qt.PlainText)
-        self.destination.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
-        self.destination.setWordWrap(True)
-        self.destination.setStyleSheet('color:#B8C4D9;font-size:17px;')
-        layout.addWidget(self.destination)
+        self.destination_label = QLabel()
+        layout.addWidget(self.destination_label)
+        destination_row = QHBoxLayout()
+        self.destination = QLineEdit(str(installation_dir()))
+        self.destination.setAccessibleName('Installation folder / Carpeta de instalación')
+        destination_row.addWidget(self.destination, 1)
+        self.choose_button = QPushButton()
+        self.choose_button.clicked.connect(self.choose_destination)
+        destination_row.addWidget(self.choose_button)
+        layout.addLayout(destination_row)
         layout.addWidget(self.status)
+        self.error_button = QPushButton()
+        self.error_button.clicked.connect(lambda: self.error_view.setVisible(not self.error_view.isVisible()))
+        layout.addWidget(self.error_button)
+        self.error_view = QPlainTextEdit()
+        self.error_view.setReadOnly(True)
+        self.error_view.setMaximumHeight(130)
+        layout.addWidget(self.error_view)
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
         self.progress.hide()
@@ -182,9 +301,10 @@ class InstallerWindow(QDialog):
         self.close_button = QPushButton()
         self.close_button.clicked.connect(self.close)
         buttons.addWidget(self.close_button)
-        layout.addLayout(buttons)
+        outer.addLayout(buttons)
         self.signals = InstallSignals(self)
         self.signals.finished.connect(self.completed)
+        self.signals.launched.connect(self.launch_completed)
         self.refresh()
         self.action.setFocus()
 
@@ -198,6 +318,13 @@ class InstallerWindow(QDialog):
         self.language = 'es' if index == 0 else 'en'
         self.refresh()
 
+    def choose_destination(self):
+        folder = QFileDialog.getExistingDirectory(self, self.tr_text('choose_destination'), self.destination.text())
+        if folder:
+            target = Path(folder)
+            if target.name.casefold() != 'saveorbit': target = target / 'SaveOrbit'
+            self.destination.setText(str(target))
+
     def refresh(self):
         self.setWindowTitle(self.tr_text('title'))
         self.intro.setText(self.tr_text('intro'))
@@ -209,30 +336,51 @@ class InstallerWindow(QDialog):
         self.folder_button.setText(self.tr_text('folder'))
         self.folder_button.setVisible(bool(self.launcher))
         self.steam.setVisible(bool(self.launcher))
-        self.steam.setText(self.tr_text('steam'))
+        self.steam.setText(self.tr_text('steam') + '\n' + self.tr_text('steam_changed'))
         self.update_label.setText(self.tr_text('updates'))
         self.path_label.setText(str(self.launcher) if self.launcher else '')
         self.progress.setVisible(self.busy)
         self.details.setVisible(not bool(self.launcher))
         self.destination.setVisible(not bool(self.launcher))
-        self.status.setText(self.tr_text('installing' if self.busy else self.error_code if self.error_code in TEXT else 'error') if self.busy or self.error_code else self.tr_text('success') if self.launcher else '')
+        self.destination.setEnabled(not self.busy)
+        self.destination_label.setText(self.tr_text('destination'))
+        self.destination_label.setVisible(not bool(self.launcher))
+        self.choose_button.setText(self.tr_text('choose_destination'))
+        self.choose_button.setVisible(not bool(self.launcher))
+        self.choose_button.setEnabled(not self.busy)
+        self.error_button.setText(self.tr_text('details_button'))
+        self.error_button.setVisible(bool(self.error_details))
+        self.error_view.setPlainText(self.error_details)
+        self.error_view.hide()
+        self.status.setText(self.tr_text(('opening' if self.opening else 'installing') if self.busy else self.error_code if self.error_code in TEXT else 'error') if self.busy or self.error_code else self.tr_text('success') if self.launcher else '')
 
     def activate(self):
+        if self.busy: return
         if self.launcher:
-            try:
-                launch_installed(self.launcher)
-                self.close()
-            except OSError:
-                self.error_code = 'launch_error'
-                self.refresh()
+            self.busy = self.opening = True
+            self.error_code = self.error_details = ''
+            self.refresh()
+            def open_app():
+                try:
+                    launch_installed(self.launcher, wait=True)
+                    self.signals.launched.emit(None)
+                except Exception as error:
+                    self.signals.launched.emit(error)
+            threading.Thread(target=open_app, daemon=True).start()
             return
         if self.busy: return
+        selected = Path(self.destination.text()).expanduser()
+        if not selected.is_absolute():
+            self.error_code = 'invalid_destination'
+            self.refresh()
+            return
         self.busy = True
         self.error_code = ''
+        self.error_details = ''
         self.refresh()
         def work():
             try:
-                self.signals.finished.emit(self.install(self.source), None)
+                self.signals.finished.emit(self.install(self.source, base=selected), None)
             except Exception as error:
                 self.signals.finished.emit(None, error)
         threading.Thread(target=work, daemon=True).start()
@@ -241,10 +389,23 @@ class InstallerWindow(QDialog):
         self.busy = False
         if error:
             self.error_code = str(error)
+            if isinstance(error, OSError):
+                if error.errno in (errno.EACCES, errno.EPERM, errno.EROFS): self.error_code = 'destination_not_writable'
+                if error.errno == errno.ENOSPC: self.error_code = 'no_space'
+            self.error_details = getattr(error, 'details', str(error))
         else:
             self.launcher = Path(launcher)
         self.refresh()
         self.action.setFocus()
+
+    def launch_completed(self, error):
+        self.busy = self.opening = False
+        if error:
+            self.error_code = 'launch_error'
+            self.error_details = getattr(error, 'details', str(error))
+            self.refresh()
+        else:
+            self.close()
 
     def reject(self):
         if not self.busy:

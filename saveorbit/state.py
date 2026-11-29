@@ -4,10 +4,45 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import sys
 
 
 def data_dir() -> Path:
     return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "saveorbit"
+
+
+def managed_installation(base: Path) -> bool:
+    """Recognize our own versioned layout, without executing a launcher."""
+    try:
+        base = base.resolve()
+        current = (base / "current").resolve()
+        return (current.is_relative_to(base / "releases")
+                and json.loads((current / "release.json").read_text()).get("repository") == "pettersdark/SaveOrbit")
+    except (OSError, ValueError):
+        return False
+
+
+def launcher_installation(home=None):
+    shortcut = (home or Path.home()) / ".local/bin/saveorbit"
+    try:
+        if shortcut.is_symlink():
+            target = shortcut.resolve()
+            if (target.name == "launch.sh" and managed_installation(target.parent)
+                    and "saveorbit_base=" in target.read_text()):
+                return target.parent
+    except OSError:
+        pass
+    return None
+
+
+def installation_dir(executable=None, home=None) -> Path:
+    """Installation is independent of XDG user data and follows the running binary."""
+    if executable is not None or getattr(sys, "frozen", False):
+        binary = Path(executable or sys.executable).resolve()
+        base = binary.parent.parent.parent
+        if binary.parent.parent.name == "releases" and managed_installation(base):
+            return base
+    return launcher_installation(home) or data_dir()
 
 
 def config_dir() -> Path:

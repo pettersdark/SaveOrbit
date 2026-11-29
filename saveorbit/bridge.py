@@ -11,7 +11,7 @@ from . import __version__
 from .discovery import discover, manual_game, steam_roots
 from .i18n import translate, TEXT
 from .ludusavi import Ludusavi, scan_manual
-from .state import Store, data_dir
+from .state import Store, installation_dir
 from . import updates
 
 
@@ -304,14 +304,14 @@ class Bridge(QObject):
         def completed(release):
             self._release = release
             self._update_text = "update_available" if release else "up_to_date"
-            if release and self.autoInstall and (data_dir() / "current").is_symlink():
+            if release and self.autoInstall and (installation_dir() / "current").is_symlink():
                 QTimer.singleShot(0, self.installUpdate)
         self._job(lambda cancel: updates.check_updates(), completed)
 
     @Slot()
     def installUpdate(self):
         if not self._release or self._pending_restart: return
-        if not (data_dir() / "current").is_symlink():
+        if not (installation_dir() / "current").is_symlink():
             self._status = "installed_only"
             self.changed.emit()
             return

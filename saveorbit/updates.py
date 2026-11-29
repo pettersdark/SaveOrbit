@@ -18,7 +18,7 @@ import uuid
 
 from . import __version__
 from .network import download, get_json
-from .state import data_dir
+from .state import installation_dir
 
 REPOSITORY = "pettersdark/SaveOrbit"
 ASSET = "SaveOrbit-v{version}-linux-x86_64.tar.gz"
@@ -112,6 +112,12 @@ def atomic_link(target: Path, link: Path):
         temp.unlink(missing_ok=True)
 
 
+class PackageHealthError(RuntimeError):
+    def __init__(self, details):
+        super().__init__("package_health_failed")
+        self.details = details[-12000:]
+
+
 def health_check(root: Path):
     with tempfile.TemporaryDirectory(prefix="saveorbit-health-") as temporary:
         folder = Path(temporary)
@@ -122,15 +128,15 @@ def health_check(root: Path):
         reported = subprocess.run([str(root / "SaveOrbit"), "--version"], env=environment,
                                   capture_output=True, text=True, timeout=15)
         if reported.returncode or reported.stdout.strip() != expected:
-            raise RuntimeError("package_health_failed")
+            raise PackageHealthError((reported.stderr or reported.stdout or "Unexpected application version"))
         result = subprocess.run([str(root / "SaveOrbit"), "--health-check"], env=environment,
                                 capture_output=True, timeout=45)
         if result.returncode:
-            raise RuntimeError("package_health_failed")
+            raise PackageHealthError(result.stderr.decode("utf-8", errors="replace") or "Startup check failed")
 
 
 def install_package(source: Path, base: Path | None = None, validate=health_check):
-    base = base or data_dir()
+    base = base or installation_dir()
     metadata = json.loads((source / "release.json").read_text())
     version = metadata["version"]
     version_tuple(version)
@@ -159,7 +165,7 @@ def install_package(source: Path, base: Path | None = None, validate=health_chec
 
 
 def install_update(release, base=None, cancel=None):
-    base = base or data_dir()
+    base = base or installation_dir()
     base.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".download-", dir=base) as temporary:
         folder = Path(temporary)
@@ -178,7 +184,7 @@ def install_update(release, base=None, cancel=None):
 
 
 def rollback(base=None, validate=health_check):
-    base = base or data_dir()
+    base = base or installation_dir()
     with installation_lock(base):
         previous = base / "previous"
         if not previous.is_symlink():
@@ -193,8 +199,13 @@ def rollback(base=None, validate=health_check):
     return target
 
 
-def create_launchers(base=None, home=None):
-    base = (base or data_dir()).resolve()
+def desktop_exec_line(launcher):
+    escaped = str(launcher).replace("\\", "\\\\").replace('"', '\\"').replace('`', '\\`').replace('$', '\\$').replace('%', '%%')
+    return f'Exec="{escaped}"'
+
+
+def create_launchers(base=None, home=None, previous_base=None):
+    base = (base or installation_dir()).resolve()
     home = home or Path.home()
     launcher = base / "launch.sh"
     quoted = shlex.quote(str(base))
@@ -214,14 +225,17 @@ def create_launchers(base=None, home=None):
     bin_dir.mkdir(parents=True, exist_ok=True)
     shortcut = bin_dir / "saveorbit"
     if shortcut.exists() or shortcut.is_symlink():
-        if not shortcut.is_symlink() or shortcut.resolve() != launcher:
+        if not shortcut.is_symlink():
             raise RuntimeError("launcher_path_in_use")
+        if shortcut.resolve() != launcher:
+            if previous_base is None or shortcut.resolve() != previous_base / "launch.sh":
+                raise RuntimeError("launcher_path_in_use")
+            atomic_link(launcher, shortcut)
     else:
         shortcut.symlink_to(launcher)
     applications = Path(os.environ.get("XDG_DATA_HOME", home / ".local/share")) / "applications"
     applications.mkdir(parents=True, exist_ok=True)
-    escaped = str(launcher).replace("\\", "\\\\").replace('"', '\\"').replace('`', '\\`').replace('$', '\\$').replace('%', '%%')
     (applications / "SaveOrbit.desktop").write_text(
         '[Desktop Entry]\nType=Application\nName=SaveOrbit\nComment=Find your game saves / Encuentra tus partidas\n'
-        f'Exec="{escaped}"\nIcon={base / "icon.svg"}\nTerminal=false\nCategories=Game;Utility;\n')
+        f'{desktop_exec_line(launcher)}\nIcon={base / "icon.svg"}\nTerminal=false\nCategories=Game;Utility;\n')
     return launcher
