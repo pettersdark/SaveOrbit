@@ -1,0 +1,15 @@
+<svg viewBox="0 0 80 80" width="48px" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="orbitg" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="#00CDEB" />
+      <stop offset=".5" stop-color="#087DF5" />
+      <stop offset="1" stop-color="#692DE8" />
+    </linearGradient>
+  </defs>
+  <circle cx="40" cy="40" r="26" fill="url(#orbitg)" />
+  <ellipse cx="40" cy="40" rx="38" ry="13" transform="rotate(-27 40 40)"
+    fill="none" stroke="#00BDEB" stroke-width="4" />
+  <path d="M26 36 A15 15 0 0 1 52 29 L57 35 M57 25 L57 35 L47 35 M54 44 A15 15 0 0 1 28 51 L23 45 M23 55 L23 45 L33 45"
+    stroke="white" stroke-width="3.5" fill="none"
+    stroke-linecap="round" stroke-linejoin="round" />
+</svg>
