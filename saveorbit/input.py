@@ -9,26 +9,23 @@ from PySide6.QtQuick import QQuickWindow
 
 
 class DirectionalFocus(QObject):
-    """Arrow/D-pad navigation works for every tab-focusable control, including popups."""
+    """Translate directions to Qt's native Tab traversal, preserving modal focus fences."""
     def eventFilter(self, target, event):
         if event.type() != QEvent.KeyPress or event.key() not in (Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right):
             return False
-        window = target if isinstance(target, QQuickWindow) else None
-        if window is None: return False
-        item = window.activeFocusItem()
-        if item is None: return False
-        # Text editing retains left/right cursor movement.
-        if item.property("text") is not None and "Text" in item.metaObject().className() and event.key() in (Qt.Key_Left, Qt.Key_Right):
+        if not isinstance(target, QQuickWindow):
+            return False
+        item = target.activeFocusItem()
+        if item is None:
+            return False
+        if "Text" in item.metaObject().className() and event.key() in (Qt.Key_Left, Qt.Key_Right):
             return False
         forward = event.key() in (Qt.Key_Down, Qt.Key_Right)
-        candidate = item.nextItemInFocusChain(forward)
-        for _ in range(2000):
-            if candidate is None or candidate == item: return False
-            if candidate.isVisible() and candidate.isEnabled() and candidate.activeFocusOnTab():
-                candidate.forceActiveFocus(Qt.TabFocusReason)
-                return True
-            candidate = candidate.nextItemInFocusChain(forward)
-        return False
+        modifiers = Qt.NoModifier if forward else Qt.ShiftModifier
+        key = Qt.Key_Tab if forward else Qt.Key_Backtab
+        QCoreApplication.sendEvent(target, QKeyEvent(QEvent.KeyPress, key, modifiers))
+        QCoreApplication.sendEvent(target, QKeyEvent(QEvent.KeyRelease, key, modifiers))
+        return True
 
 
 class Gamepad(QObject):

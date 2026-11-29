@@ -72,7 +72,7 @@ def main():
         return 2
     window = engine.rootObjects()[0]
     navigation = DirectionalFocus(app)
-    app.installEventFilter(navigation)
+    window.installEventFilter(navigation)
     gamepad = None
     if not args.health_check:
         gamepad = Gamepad(window)

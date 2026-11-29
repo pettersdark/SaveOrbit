@@ -17,6 +17,7 @@ from . import updates
 
 class Bridge(QObject):
     changed = Signal()
+    gamesChanged = Signal()
     jobFinished = Signal(object, object, object)
     showCandidates = Signal()
 
@@ -57,7 +58,7 @@ class Bridge(QObject):
     def status(self): return self._status
     @Property(str, constant=True)
     def version(self): return __version__
-    @Property('QVariantList', notify=changed)
+    @Property('QVariantList', notify=gamesChanged)
     def games(self): return self._games
     @Property('QVariantMap', notify=changed)
     def selected(self):
@@ -152,6 +153,7 @@ class Bridge(QObject):
     def _save(self, game):
         self.store.save_game(game)
         self._games = self.store.games()
+        self.gamesChanged.emit()
 
     @Slot()
     def discoverGames(self):
@@ -172,6 +174,7 @@ class Bridge(QObject):
             return found, warnings
         def completed(result):
             self._games = self.store.merge(result[0])
+            self.gamesChanged.emit()
             if not any(g["id"] == self._selected_id for g in self._games):
                 self._selected_id = self._games[0]["id"] if self._games else ""
             if result[1]: self._status = "detect_warnings"

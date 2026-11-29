@@ -42,7 +42,7 @@ Resultados de pruebas automatizadas e integración revisados, paquete reproducib
 
 ## Evidencia del primer incremento (2026-11-29)
 
-- 21 pruebas automatizadas pasan en Linux de desarrollo: Steam y acceso externo en una biblioteca secundaria de prueba; persistencia de vinculación; CLI real Ludusavi preview con archivos conocidos sin alterarlos; títulos desconocidos/ambiguos, cancelación y errores; rechazo de enlaces en carpetas manuales; idiomas, temas, foco, activación y teclado en QML; paquetes maliciosos/checksums incorrectos; instalación versionada, fallo de arranque y rollback.
+- 22 pruebas automatizadas pasan en Linux de desarrollo: Steam y acceso externo en una biblioteca secundaria de prueba; persistencia de vinculación; CLI real Ludusavi preview con archivos conocidos sin alterarlos; títulos desconocidos/ambiguos, cancelación y errores; rechazo de enlaces en carpetas manuales; idiomas, temas, foco, activación, teclado en QML y navegación/paginación de archivos dentro de su diálogo; paquetes maliciosos/checksums incorrectos; instalación versionada, fallo de arranque y rollback.
 - Catálogo oficial descargado por HTTPS y validado; consulta de ejemplo Baldurs Gate 3 se verifica por separado de la existencia de partidas. No hay juegos reales instalados en esta máquina.
 - Arranque QML fuera de pantalla y compilación de desarrollo PyInstaller; las pruebas de dispositivo, mando físico, Gamescope, prefijos reales y microSD siguen pendientes.
 - La actualización remota real entre dos releases publicadas requiere evidencia adicional; los flujos de verificación/instalación se prueban con paquetes aislados. No se ha probado todavía una actualización en SteamOS/Bazzite.
